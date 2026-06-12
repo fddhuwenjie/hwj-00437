@@ -3,6 +3,7 @@ import {
   getTemperatureRecords,
   addTemperatureRecord,
   getProductByBatch,
+  getProductByIdOrBatch,
   updateProduct,
   addAlert,
   hasAbnormalTemperature,
@@ -14,19 +15,24 @@ import { generateId } from '../utils/hash.js'
 const router = Router()
 
 router.get('/:batchNumber', (req: Request, res: Response<ApiResponse<TemperatureRecord[]>>) => {
-  const records = getTemperatureRecords(req.params.batchNumber)
+  const product = getProductByIdOrBatch(req.params.batchNumber)
+  if (!product) {
+    res.status(404).json({ success: false, error: '产品批次不存在' })
+    return
+  }
+  const records = getTemperatureRecords(product.batchNumber)
   res.json({ success: true, data: records })
 })
 
 router.get('/:batchNumber/threshold', (req: Request, res: Response<ApiResponse<{ min: number; max: number; hasAbnormal: boolean }>>) => {
-  const product = getProductByBatch(req.params.batchNumber)
+  const product = getProductByIdOrBatch(req.params.batchNumber)
   if (!product) {
     res.status(404).json({ success: false, error: '产品批次不存在' })
     return
   }
 
   const threshold = TEMPERATURE_THRESHOLDS[product.category] || { min: 0, max: 25 }
-  const hasAbnormal = hasAbnormalTemperature(req.params.batchNumber)
+  const hasAbnormal = hasAbnormalTemperature(product.batchNumber)
 
   res.json({
     success: true,
@@ -38,14 +44,16 @@ router.get('/:batchNumber/threshold', (req: Request, res: Response<ApiResponse<{
 })
 
 router.post('/:batchNumber', (req: Request, res: Response<ApiResponse<TemperatureRecord>>) => {
-  const batchNumber = req.params.batchNumber
+  const idOrBatch = req.params.batchNumber
   const { timestamp, temperature, latitude, longitude, deviceId } = req.body
 
-  const product = getProductByBatch(batchNumber)
+  const product = getProductByIdOrBatch(idOrBatch)
   if (!product) {
     res.status(404).json({ success: false, error: '产品批次不存在' })
     return
   }
+
+  const batchNumber = product.batchNumber
 
   if (temperature === undefined || temperature === null) {
     res.status(400).json({ success: false, error: '温度值必填' })
@@ -95,14 +103,16 @@ router.post('/:batchNumber', (req: Request, res: Response<ApiResponse<Temperatur
 })
 
 router.post('/:batchNumber/batch', (req: Request, res: Response<ApiResponse<TemperatureRecord[]>>) => {
-  const batchNumber = req.params.batchNumber
+  const idOrBatch = req.params.batchNumber
   const { records } = req.body as { records: Array<{ timestamp: string; temperature: number; latitude?: number; longitude?: number; deviceId?: string }> }
 
-  const product = getProductByBatch(batchNumber)
+  const product = getProductByIdOrBatch(idOrBatch)
   if (!product) {
     res.status(404).json({ success: false, error: '产品批次不存在' })
     return
   }
+
+  const batchNumber = product.batchNumber
 
   if (!Array.isArray(records) || records.length === 0) {
     res.status(400).json({ success: false, error: '温度记录数据不能为空' })

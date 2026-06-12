@@ -30,6 +30,14 @@ export function getProductByBatch(batchNumber: string): Product | undefined {
   return store.products.find(p => p.batchNumber === batchNumber)
 }
 
+export function getProductById(id: string): Product | undefined {
+  return store.products.find(p => p.id === id)
+}
+
+export function getProductByIdOrBatch(idOrBatch: string): Product | undefined {
+  return store.products.find(p => p.id === idOrBatch || p.batchNumber === idOrBatch)
+}
+
 export function addProduct(product: Product): void {
   store.products.push(product)
 }

@@ -4,6 +4,7 @@ import {
   getTraceCodeByBatch,
   addTraceCode,
   getProductByBatch,
+  getProductByIdOrBatch,
   updateProduct,
 } from '../store/index.js'
 import type { TraceCode, ApiResponse } from '../types.js'
@@ -25,7 +26,12 @@ router.get('/', (req: Request, res: Response<ApiResponse<TraceCode[]>>) => {
 })
 
 router.get('/:batchNumber', (req: Request, res: Response<ApiResponse<TraceCode>>) => {
-  const traceCode = getTraceCodeByBatch(req.params.batchNumber)
+  const product = getProductByIdOrBatch(req.params.batchNumber)
+  if (!product) {
+    res.status(404).json({ success: false, error: '产品批次不存在' })
+    return
+  }
+  const traceCode = getTraceCodeByBatch(product.batchNumber)
   if (!traceCode) {
     res.status(404).json({ success: false, error: '溯源码不存在' })
     return
@@ -34,13 +40,15 @@ router.get('/:batchNumber', (req: Request, res: Response<ApiResponse<TraceCode>>
 })
 
 router.post('/generate/:batchNumber', (req: Request, res: Response<ApiResponse<TraceCode>>) => {
-  const batchNumber = req.params.batchNumber
-  const product = getProductByBatch(batchNumber)
+  const idOrBatch = req.params.batchNumber
+  const product = getProductByIdOrBatch(idOrBatch)
 
   if (!product) {
     res.status(404).json({ success: false, error: '产品批次不存在' })
     return
   }
+
+  const batchNumber = product.batchNumber
 
   const existing = getTraceCodeByBatch(batchNumber)
   if (existing) {
@@ -73,13 +81,14 @@ router.post('/generate/batch', (req: Request, res: Response<ApiResponse<TraceCod
   const generated: TraceCode[] = []
   const failed: string[] = []
 
-  for (const batchNumber of batchNumbers) {
-    const product = getProductByBatch(batchNumber)
+  for (const idOrBatch of batchNumbers) {
+    const product = getProductByIdOrBatch(idOrBatch)
     if (!product) {
-      failed.push(`${batchNumber}: 批次不存在`)
+      failed.push(`${idOrBatch}: 批次不存在`)
       continue
     }
 
+    const batchNumber = product.batchNumber
     const existing = getTraceCodeByBatch(batchNumber)
     if (existing) {
       failed.push(`${batchNumber}: 已存在溯源码`)

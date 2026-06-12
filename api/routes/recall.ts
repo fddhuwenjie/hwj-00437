@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from 'express'
 import {
   getProductByBatch,
+  getProductByIdOrBatch,
   updateProduct,
   getProcessRecords,
   getRecallNotifications,
@@ -96,14 +97,16 @@ router.get('/origingroups/:batchNumber', (req: Request, res: Response<ApiRespons
 })
 
 router.post('/:batchNumber', (req: Request, res: Response<ApiResponse<{ product: Product; notifications: RecallNotification[]; relatedBatches: Product[] }>>) => {
-  const batchNumber = req.params.batchNumber
+  const idOrBatch = req.params.batchNumber
   const { reason, includeRelated } = req.body as { reason?: string; includeRelated?: boolean }
 
-  const product = getProductByBatch(batchNumber)
+  const product = getProductByIdOrBatch(idOrBatch)
   if (!product) {
     res.status(404).json({ success: false, error: '产品批次不存在' })
     return
   }
+
+  const batchNumber = product.batchNumber
 
   if (product.isRecalled) {
     res.status(400).json({ success: false, error: '该批次已在召回中' })

@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from 'express'
 import {
   getProducts,
   getProductByBatch,
+  getProductByIdOrBatch,
   addProduct,
   updateProduct,
   getProcessRecords,
@@ -33,7 +34,7 @@ router.get('/', (req: Request, res: Response<ApiResponse<Product[]>>) => {
 })
 
 router.get('/:batchNumber', (req: Request, res: Response<ApiResponse<Product>>) => {
-  const product = getProductByBatch(req.params.batchNumber)
+  const product = getProductByIdOrBatch(req.params.batchNumber)
   if (!product) {
     res.status(404).json({ success: false, error: '产品批次不存在' })
     return
@@ -91,29 +92,31 @@ router.post('/', (req: Request, res: Response<ApiResponse<Product>>) => {
 
 router.put('/:batchNumber/block', (req: Request, res: Response<ApiResponse<Product>>) => {
   const { reason } = req.body
-  const product = updateProduct(req.params.batchNumber, {
-    isBlocked: true,
-    blockReason: reason || '质检不合格',
-  })
+  const product = getProductByIdOrBatch(req.params.batchNumber)
   if (!product) {
     res.status(404).json({ success: false, error: '产品批次不存在' })
     return
   }
-  res.json({ success: true, data: product, message: '批次已阻断' })
+  const updated = updateProduct(product.batchNumber, {
+    isBlocked: true,
+    blockReason: reason || '质检不合格',
+  })
+  res.json({ success: true, data: updated, message: '批次已阻断' })
 })
 
 router.put('/:batchNumber/recall', (req: Request, res: Response<ApiResponse<Product>>) => {
   const { reason } = req.body
-  const product = updateProduct(req.params.batchNumber, {
-    isRecalled: true,
-    recallReason: reason || '产品召回',
-    recallDate: new Date().toISOString(),
-  })
+  const product = getProductByIdOrBatch(req.params.batchNumber)
   if (!product) {
     res.status(404).json({ success: false, error: '产品批次不存在' })
     return
   }
-  res.json({ success: true, data: product, message: '批次已标记召回' })
+  const updated = updateProduct(product.batchNumber, {
+    isRecalled: true,
+    recallReason: reason || '产品召回',
+    recallDate: new Date().toISOString(),
+  })
+  res.json({ success: true, data: updated, message: '批次已标记召回' })
 })
 
 interface DownstreamLocation {
@@ -145,15 +148,17 @@ function findDownstreamLocations(batchNumber: string): DownstreamLocation[] {
   return locations
 }
 
-router.post('/:id/recall', (req: Request, res: Response<ApiResponse<{ product: Product; notifications: RecallNotification[]; relatedBatches: Product[] }>>) => {
-  const batchNumber = req.params.id
+router.post('/:batchNumber/recall', (req: Request, res: Response<ApiResponse<{ product: Product; notifications: RecallNotification[]; relatedBatches: Product[] }>>) => {
+  const batchNumberOrId = req.params.batchNumber
   const { reason, includeRelated } = req.body as { reason?: string; includeRelated?: boolean }
 
-  const product = getProductByBatch(batchNumber)
+  const product = getProductByIdOrBatch(batchNumberOrId)
   if (!product) {
     res.status(404).json({ success: false, error: '产品批次不存在' })
     return
   }
+
+  const batchNumber = product.batchNumber
 
   if (product.isRecalled) {
     res.status(400).json({ success: false, error: '该批次已在召回中' })

@@ -4,6 +4,7 @@ import {
   getLatestRecord,
   addProcessRecord,
   getProductByBatch,
+  getProductByIdOrBatch,
   addAlert,
 } from '../store/index.js'
 import type { ProcessRecord, ApiResponse, ProcessStage } from '../types.js'
@@ -13,12 +14,22 @@ import { calculateRecordHash, generateId, validateHashChain } from '../utils/has
 const router = Router()
 
 router.get('/:batchNumber', (req: Request, res: Response<ApiResponse<ProcessRecord[]>>) => {
-  const records = getProcessRecords(req.params.batchNumber)
+  const product = getProductByIdOrBatch(req.params.batchNumber)
+  if (!product) {
+    res.status(404).json({ success: false, error: '产品批次不存在' })
+    return
+  }
+  const records = getProcessRecords(product.batchNumber)
   res.json({ success: true, data: records })
 })
 
 router.get('/:batchNumber/validate', (req: Request, res: Response<ApiResponse<{ valid: boolean; invalidIndex?: number }>>) => {
-  const records = getProcessRecords(req.params.batchNumber)
+  const product = getProductByIdOrBatch(req.params.batchNumber)
+  if (!product) {
+    res.status(404).json({ success: false, error: '产品批次不存在' })
+    return
+  }
+  const records = getProcessRecords(product.batchNumber)
   const valid = validateHashChain(records)
   let invalidIndex: number | undefined
 
@@ -51,7 +62,7 @@ router.post('/', (req: Request, res: Response<ApiResponse<ProcessRecord>>) => {
     return
   }
 
-  const product = getProductByBatch(batchNumber)
+  const product = getProductByIdOrBatch(batchNumber)
   if (!product) {
     res.status(404).json({ success: false, error: '产品批次不存在' })
     return
