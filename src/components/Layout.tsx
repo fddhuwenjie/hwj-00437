@@ -12,6 +12,9 @@ import {
   Menu,
   X,
   Bell,
+  QrCode,
+  Thermometer,
+  AlertOctagon,
 } from 'lucide-react'
 
 interface NavItem {
@@ -26,6 +29,9 @@ const navItems: NavItem[] = [
   { path: '/process', label: '流转记录', icon: <GitBranch size={20} /> },
   { path: '/inspection', label: '质检管理', icon: <ClipboardCheck size={20} /> },
   { path: '/trace', label: '溯源查询', icon: <Search size={20} /> },
+  { path: '/tracecodes', label: '溯源码管理', icon: <QrCode size={20} /> },
+  { path: '/temperature', label: '温度监控', icon: <Thermometer size={20} /> },
+  { path: '/recall', label: '召回管理', icon: <AlertOctagon size={20} /> },
   { path: '/alerts', label: '预警系统', icon: <AlertTriangle size={20} /> },
 ]
 

@@ -17,6 +17,9 @@ import processRoutes from './routes/process.js'
 import inspectionRoutes from './routes/inspection.js'
 import alertsRoutes from './routes/alerts.js'
 import statsRoutes from './routes/stats.js'
+import traceCodeRoutes from './routes/traceCodes.js'
+import temperatureRoutes from './routes/temperature.js'
+import recallRoutes from './routes/recall.js'
 import { initSeedData } from './seed.js'
 
 // for esm mode
@@ -44,6 +47,9 @@ app.use('/api/process', processRoutes)
 app.use('/api/inspection', inspectionRoutes)
 app.use('/api/alerts', alertsRoutes)
 app.use('/api/stats', statsRoutes)
+app.use('/api/tracecodes', traceCodeRoutes)
+app.use('/api/temperature', temperatureRoutes)
+app.use('/api/recall', recallRoutes)
 
 /**
  * health

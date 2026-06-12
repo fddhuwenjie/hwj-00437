@@ -4,6 +4,10 @@ import {
   addProcessRecord,
   addInspectionReport,
   addAlert,
+  addTemperatureRecord,
+  findOrCreateOriginGroup,
+  addBatchToOriginGroup,
+  updateProduct,
 } from './store/index.js'
 import type {
   Product,
@@ -18,6 +22,8 @@ import {
   generateId,
   generateBatchNumber,
 } from './utils/hash.js'
+import type { TemperatureRecord } from './types.js'
+import { TEMPERATURE_THRESHOLDS } from './types.js'
 
 function createSeedProduct(overrides: Partial<Product> & { category: string; harvestDate: string }): Product {
   const batchNumber = generateBatchNumber(overrides.category, overrides.harvestDate)
@@ -349,4 +355,92 @@ export function initSeedData(): void {
     createdAt: new Date().toISOString(),
     isRead: false,
   })
+
+  // ========== 批次6：黄瓜 - 与批次4同农场同采收日期，形成同源批次组 ==========
+  const cucumberProduct2 = createSeedProduct({
+    category: '黄瓜',
+    harvestDate: '2026-06-01',
+    farmName: '绿野农场',
+    farmAddress: '山东省潍坊市寿光市蔬菜产业园A区',
+    farmingMethod: '绿色',
+    sowDate: '2026-03-22',
+    quantity: 400,
+    manager: '张建国',
+    managerPhone: '13800138001',
+    shelfLifeDays: 10,
+  })
+  addProduct(cucumberProduct2)
+
+  prevHash = '0'
+  const cucumber2Stages: { stage: ProcessStage; offset: number; operator: string; location: string; photo: string; remarks: string; temp?: number }[] = [
+    { stage: '种植', offset: -70, operator: '张建国', location: '绿野农场B2大棚', photo: 'https://images.unsplash.com/photo-1444858291040-58f749155ef5?w=400', remarks: '绿色种植，物理防治' },
+    { stage: '采收', offset: 0, operator: '李秋收', location: '绿野农场B2大棚', photo: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=400', remarks: '采收400kg' },
+    { stage: '检测', offset: 0.1, operator: '王质检', location: '农产品检测中心', photo: 'https://images.unsplash.com/photo-1532187863486-abf9dbad1b69?w=400', remarks: '检测合格' },
+    { stage: '包装', offset: 1, operator: '赵包装', location: '绿野农场包装车间', photo: 'https://images.unsplash.com/photo-1607301406259-dfb4959ee865?w=400', remarks: '5kg/箱，共80箱' },
+    { stage: '运输', offset: 2, operator: '刘司机', location: '冷链运输车鲁G-88888', photo: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=400', remarks: '冷链运输', temp: 10 },
+    { stage: '入库', offset: 3, operator: '仓管陈', location: '潍坊中心冷库B区', photo: 'https://images.unsplash.com/photo-1553413077-190dd305871c?w=400', remarks: '库位B-024' },
+    { stage: '上架', offset: 5, operator: '店员孙', location: '银座超市潍坊店蔬果区', photo: 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=400', remarks: '零售价4.8元/斤' },
+  ]
+  cucumber2Stages.forEach(s => {
+    const record = createProcessRecord(cucumberProduct2.batchNumber, s.stage, s.offset, '2026-06-01', s.operator, s.location, { photoUrl: s.photo, remarks: s.remarks, temperature: s.temp }, prevHash)
+    addProcessRecord(record)
+    prevHash = record.hash
+  })
+
+  const cucumber2Items: InspectionItem[] = [
+    { name: '敌敌畏', category: '农残', value: 0.02, standard: '≤0.05', unit: 'mg/kg', isQualified: true },
+    { name: '氧乐果', category: '农残', value: 0.01, standard: '≤0.02', unit: 'mg/kg', isQualified: true },
+    { name: '铅(Pb)', category: '重金属', value: 0.06, standard: '≤0.1', unit: 'mg/kg', isQualified: true },
+    { name: '镉(Cd)', category: '重金属', value: 0.03, standard: '≤0.05', unit: 'mg/kg', isQualified: true },
+    { name: '大肠菌群', category: '微生物', value: 50, standard: '≤100', unit: 'CFU/g', isQualified: true },
+  ]
+  addInspectionReport({
+    id: generateId(),
+    batchNumber: cucumberProduct2.batchNumber,
+    agency: '潍坊市农产品质量检测中心',
+    inspector: '王质检',
+    inspectDate: '2026-06-01',
+    items: cucumber2Items,
+    overallQualified: true,
+  })
+
+  // ========== 创建同源批次组 ==========
+  const originGroup1 = findOrCreateOriginGroup('绿野农场', '2026-06-01')
+  addBatchToOriginGroup(originGroup1.id, cucumberProduct.batchNumber)
+  addBatchToOriginGroup(originGroup1.id, cucumberProduct2.batchNumber)
+  updateProduct(cucumberProduct.batchNumber, { originGroupId: originGroup1.id })
+  updateProduct(cucumberProduct2.batchNumber, { originGroupId: originGroup1.id })
+
+  const originGroup2 = findOrCreateOriginGroup('绿野农场', '2026-05-20')
+  addBatchToOriginGroup(originGroup2.id, tomatoProduct.batchNumber)
+  updateProduct(tomatoProduct.batchNumber, { originGroupId: originGroup2.id })
+
+  // ========== 草莓批次24小时温度记录（含2条超标） ==========
+  const strawberryThreshold = TEMPERATURE_THRESHOLDS['草莓']
+  const baseTime = new Date('2026-05-26T00:00:00.000Z')
+  const tempData = [
+    4.2, 3.8, 3.5, 3.2, 3.0, 3.1, 3.3, 3.5,
+    10.5, 3.8, 4.0, 4.2, 4.5, 4.8, 5.0, 5.2,
+    5.0, 4.8, 4.5, 4.2, 12.3, 3.8, 3.5, 3.2,
+  ]
+
+  for (let i = 0; i < tempData.length; i++) {
+    const temp = tempData[i]
+    const isAbnormal = temp < strawberryThreshold.min || temp > strawberryThreshold.max
+    const record: TemperatureRecord = {
+      id: generateId(),
+      batchNumber: strawberryProduct.batchNumber,
+      timestamp: new Date(baseTime.getTime() + i * 60 * 60 * 1000).toISOString(),
+      temperature: temp,
+      latitude: 31.95 + Math.random() * 0.1,
+      longitude: 118.95 + Math.random() * 0.1,
+      deviceId: 'TEMP-SENSOR-001',
+      isAbnormal,
+    }
+    addTemperatureRecord(record)
+  }
+
+  if (tempData.some(t => t < strawberryThreshold.min || t > strawberryThreshold.max)) {
+    updateProduct(strawberryProduct.batchNumber, { hasColdChainAbnormal: true })
+  }
 }

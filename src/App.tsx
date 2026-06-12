@@ -7,6 +7,9 @@ import ProcessRecords from "@/pages/ProcessRecords";
 import Inspection from "@/pages/Inspection";
 import Trace from "@/pages/Trace";
 import Alerts from "@/pages/Alerts";
+import TraceCodes from "@/pages/TraceCodes";
+import Temperature from "@/pages/Temperature";
+import Recall from "@/pages/Recall";
 import { api } from "@/api";
 import type { Alert } from "@/types";
 
@@ -35,6 +38,9 @@ export default function App() {
           <Route path="/process" element={<ProcessRecords />} />
           <Route path="/inspection" element={<Inspection />} />
           <Route path="/trace" element={<Trace />} />
+          <Route path="/tracecodes" element={<TraceCodes />} />
+          <Route path="/temperature" element={<Temperature />} />
+          <Route path="/recall" element={<Recall />} />
           <Route path="/alerts" element={<Alerts onRefresh={loadUnread} />} />
         </Routes>
       </Layout>
